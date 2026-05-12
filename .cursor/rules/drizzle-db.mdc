@@ -1,0 +1,62 @@
+---
+alwaysApply: true
+---
+# Database Access with Drizzle ORM
+
+All database interactions **must** use the `db` client from `@/lib/db` and the typed schema from `@/db/schema`. Never use raw SQL strings or any other database client.
+
+## Imports
+
+```ts
+import { db } from "@/lib/db";
+import { decks, cards } from "@/db/schema";
+import type { Deck, NewDeck, Card, NewCard } from "@/db/schema";
+```
+
+## Querying
+
+```ts
+// ✅ GOOD
+const userDecks = await db.query.decks.findMany({
+  where: (decks, { eq }) => eq(decks.userId, userId),
+});
+
+// ❌ BAD — raw SQL
+const rows = await sql`SELECT * FROM decks WHERE user_id = ${userId}`;
+```
+
+## Inserting
+
+```ts
+// ✅ GOOD
+const [deck] = await db.insert(decks).values({ userId, name, description }).returning();
+
+// ❌ BAD — plain object without schema
+await db.insert("decks").values({ userId, name });
+```
+
+## Updating
+
+```ts
+// ✅ GOOD
+await db.update(decks).set({ name }).where(eq(decks.id, deckId));
+```
+
+## Deleting
+
+```ts
+// ✅ GOOD
+await db.delete(cards).where(eq(cards.deckId, deckId));
+```
+
+## Inferred Types
+
+Use the exported inferred types instead of defining your own:
+
+```ts
+// ✅ GOOD
+function saveDeck(deck: NewDeck) { ... }
+
+// ❌ BAD
+function saveDeck(deck: { userId: string; name: string }) { ... }
+```

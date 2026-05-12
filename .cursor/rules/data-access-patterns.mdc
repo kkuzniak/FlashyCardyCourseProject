@@ -1,0 +1,68 @@
+---
+description: Data fetching, mutations, and validation patterns for this Next.js project
+alwaysApply: true
+---
+
+# Data Access Patterns
+
+## Data Retrieval — Server Components Only
+
+All data fetching must happen in Server Components. Never fetch data in Client Components or `useEffect`.
+
+```tsx
+// ✅ GOOD — fetch in a Server Component
+export default async function DecksPage() {
+  const { userId } = await auth();
+  const decks = await db.query.decks.findMany({
+    where: (decks, { eq }) => eq(decks.userId, userId),
+  });
+  return <DeckList decks={decks} />;
+}
+
+// ❌ BAD — fetching in a Client Component
+"use client";
+export function DeckList() {
+  const [decks, setDecks] = useState([]);
+  useEffect(() => { fetch("/api/decks").then(...) }, []);
+}
+```
+
+## Mutations — Server Actions Only
+
+All inserts, updates, and deletes must be implemented as Server Actions. Never use API route handlers for mutations.
+
+```ts
+// ✅ GOOD
+"use server";
+export async function createDeck(input: CreateDeckInput) { ... }
+
+// ❌ BAD — mutation in an API route
+export async function POST(req: Request) { ... }
+```
+
+## Validation — Zod Required
+
+All data passed to Server Actions must be validated with Zod. Define a schema, infer the TypeScript type from it, and use that type as the parameter — never `FormData`.
+
+```ts
+// ✅ GOOD
+import { z } from "zod";
+
+const createDeckSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+});
+
+type CreateDeckInput = z.infer<typeof createDeckSchema>;
+
+export async function createDeck(input: CreateDeckInput) {
+  const parsed = createDeckSchema.safeParse(input);
+  if (!parsed.success) throw new Error("Invalid input");
+  // proceed with parsed.data
+}
+
+// ❌ BAD — untyped FormData, no validation
+export async function createDeck(formData: FormData) {
+  const name = formData.get("name");
+}
+```

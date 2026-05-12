@@ -1,0 +1,74 @@
+---
+description: Auth and data access rules using Clerk — users must only access their own data
+alwaysApply: true
+---
+
+# Auth & Data Access with Clerk
+
+All authentication is handled by Clerk. Every server-side operation that reads, creates, updates, or deletes data **must** be scoped to the authenticated user.
+
+## Getting the Current User
+
+In Server Components and Route Handlers:
+
+```ts
+import { auth } from "@clerk/nextjs/server";
+
+const { userId } = await auth();
+if (!userId) throw new Error("Unauthorized"); // or redirect to sign-in
+```
+
+## Scoping Queries to the Current User
+
+Always filter by `userId` when querying `decks`. Never trust a userId from request params or body.
+
+```ts
+// ✅ GOOD — userId comes from the session
+const { userId } = await auth();
+const userDecks = await db.query.decks.findMany({
+  where: (decks, { eq }) => eq(decks.userId, userId),
+});
+
+// ❌ BAD — userId taken from untrusted input
+const userDecks = await db.query.decks.findMany({
+  where: (decks, { eq }) => eq(decks.userId, params.userId),
+});
+```
+
+## Authorizing Ownership Before Mutations
+
+When operating on a specific deck or card, verify the resource belongs to the user **before** acting on it.
+
+```ts
+// ✅ GOOD
+const { userId } = await auth();
+const deck = await db.query.decks.findFirst({
+  where: (decks, { and, eq }) =>
+    and(eq(decks.id, deckId), eq(decks.userId, userId)),
+});
+if (!deck) throw new Error("Not found"); // hides existence from other users
+
+// ❌ BAD — fetches by id alone, then checks ownership separately
+const deck = await db.query.decks.findFirst({ where: eq(decks.id, deckId) });
+if (deck.userId !== userId) throw new Error("Forbidden");
+```
+
+## Cards Inherit Ownership via Decks
+
+`cards` have no direct `userId`. Authorize card access by joining through the owning deck:
+
+```ts
+// ✅ GOOD
+const card = await db.query.cards.findFirst({
+  where: (cards, { eq }) => eq(cards.id, cardId),
+  with: { deck: true },
+});
+if (!card || card.deck.userId !== userId) throw new Error("Not found");
+```
+
+## Rules Summary
+
+- Always call `auth()` server-side; never trust client-supplied user IDs.
+- Scope every `decks` query with `eq(decks.userId, userId)`.
+- Verify deck ownership before any card create / update / delete.
+- Return a generic "Not found" error (not "Forbidden") to avoid leaking existence of other users' resources.

@@ -1,0 +1,49 @@
+---
+alwaysApply: true
+---
+# shadcn/ui
+
+This project uses shadcn/ui for **all** UI elements. Do not use other UI libraries or write custom UI primitives when a shadcn component exists.
+
+## Setup
+
+If shadcn/ui is not yet initialized:
+
+```bash
+npx shadcn@latest init
+```
+
+## Adding Components
+
+Install a component before importing it:
+
+```bash
+npx shadcn@latest add button
+npx shadcn@latest add card
+npx shadcn@latest add dialog
+# etc.
+```
+
+Components are copied into `src/components/ui/` and can be imported with:
+
+```tsx
+import { Button } from "@/components/ui/button"
+```
+
+## Utilities
+
+Use the `cn()` helper from `@/lib/utils` for conditional class merging:
+
+```tsx
+import { cn } from "@/lib/utils"
+
+<div className={cn("base-class", isActive && "active-class")} />
+```
+
+## Icons
+
+Use `lucide-react` for icons (already included with shadcn/ui):
+
+```tsx
+import { Search, X } from "lucide-react"
+```
