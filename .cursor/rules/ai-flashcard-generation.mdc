@@ -1,0 +1,41 @@
+---
+description: AI flashcard generation using Vercel AI SDK with OpenAI
+alwaysApply: true
+---
+
+# AI Flashcard Generation — Vercel AI SDK
+
+All AI features use the `ai` npm package (Vercel AI SDK) with OpenAI. Never use the OpenAI SDK directly.
+
+## Generating Flashcards with Structured Output
+
+Use `generateText` with `Output.object` and Zod to generate a typed array of cards:
+
+```ts
+import { generateText, Output } from "ai";
+import { openai } from "@ai-sdk/openai";
+import { z } from "zod";
+
+const { output } = await generateText({
+  model: openai("gpt-4o"),
+  output: Output.object({
+    schema: z.object({
+      cards: z.array(
+        z.object({
+          front: z.string(),
+          back: z.string(),
+        }),
+      ),
+    }),
+  }),
+  prompt: `Generate ${count} flashcards about: ${topic}`,
+});
+
+// output.cards is Card[]
+```
+
+## Rules
+
+- Always use `Output.object` + Zod for structured generation — never parse raw text.
+- The schema must contain a `cards` array with `front` and `back` string fields.
+- Gate AI generation behind the `ai_flashcard_generation` feature check (Clerk Billing) before calling the model.

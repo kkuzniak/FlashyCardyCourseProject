@@ -1,0 +1,136 @@
+---
+description: Clerk Billing integration patterns — plans, features, and gating UI/access
+alwaysApply: true
+---
+
+# Clerk Billing
+
+All subscription and payment logic is handled by Clerk Billing. Never use Stripe directly or build custom payment flows.
+
+## Plans & Features
+
+| Plan slug       | Features                                          |
+|-----------------|---------------------------------------------------|
+| `free_user`     | `3_deck_limit`                                    |
+| `pro`           | `unlimited_decks`, `ai_flashcard_generation`      |
+
+## Checking Access Server-Side
+
+Use `has()` from `auth()` to gate server-side logic. Prefer feature checks over plan checks.
+
+```ts
+import { auth } from "@clerk/nextjs/server";
+
+const { has } = await auth();
+
+// ✅ GOOD — check by feature
+if (!has({ feature: "unlimited_decks" })) {
+  throw new Error("Upgrade to Pro to create unlimited decks.");
+}
+
+// ✅ GOOD — check by plan when no feature fits
+if (!has({ plan: "pro" })) {
+  throw new Error("Pro plan required.");
+}
+```
+
+## Gating UI in Client Components
+
+Use the `<Protect>` component or the `useAuth()` hook's `has()` helper.
+
+```tsx
+import { Protect } from "@clerk/nextjs";
+
+// ✅ Show content only to Pro users
+<Protect feature="unlimited_decks" fallback={<UpgradeBanner />}>
+  <CreateDeckButton />
+</Protect>
+
+// ✅ Gate by plan
+<Protect plan="pro" fallback={<UpgradeBanner />}>
+  <AIGenerateButton />
+</Protect>
+```
+
+```tsx
+"use client";
+import { useAuth } from "@clerk/nextjs";
+
+export function CreateDeckButton() {
+  const { has } = useAuth();
+  const canCreate = has?.({ feature: "unlimited_decks" });
+  return <Button disabled={!canCreate}>New Deck</Button>;
+}
+```
+
+## Enforcing Deck Limit for Free Users
+
+When creating a deck in a Server Action, check the `3_deck_limit` feature to enforce the cap:
+
+```ts
+"use server";
+import { auth } from "@clerk/nextjs/server";
+
+export async function createDeckAction(input: CreateDeckInput) {
+  const { has, userId } = await auth();
+  if (!userId) redirect("/");
+
+  const hasUnlimited = has({ feature: "unlimited_decks" });
+  if (!hasUnlimited) {
+    const existing = await getDecksByUser(userId);
+    if (existing.length >= 3) {
+      throw new Error("Free plan is limited to 3 decks. Upgrade to Pro for unlimited decks.");
+    }
+  }
+  // proceed with creation...
+}
+```
+
+## Checkout / Upgrade Links
+
+Use `CheckoutButton` from `@clerk/nextjs/experimental` to open Clerk's checkout drawer. Use `usePlans` to resolve the plan ID dynamically from its slug. Always gate `CheckoutButton` to signed-in users only — it throws if rendered while signed out. Use `useAuth` (not `<Show>`) for conditional rendering in client components to avoid SSR gaps.
+
+```tsx
+"use client";
+import { useAuth, SignUpButton } from "@clerk/nextjs";
+import { CheckoutButton, usePlans } from "@clerk/nextjs/experimental";
+import { Button } from "@/components/ui/button";
+
+function ProCheckoutButton() {
+  const { data: plans, isLoading } = usePlans();
+  const proPlan = plans?.find((p) => p.slug === "pro");
+
+  if (!proPlan) {
+    return <Button disabled={isLoading}>{isLoading ? "Loading…" : "Upgrade to Pro"}</Button>;
+  }
+
+  return (
+    <CheckoutButton planId={proPlan.id}>
+      <Button>Upgrade to Pro</Button>
+    </CheckoutButton>
+  );
+}
+
+export function UpgradeButton() {
+  const { isSignedIn, isLoaded } = useAuth();
+
+  if (!isLoaded) return <Button disabled>Upgrade to Pro</Button>;
+
+  if (isSignedIn) return <ProCheckoutButton />;
+
+  return (
+    <SignUpButton mode="modal" forceRedirectUrl="/pricing">
+      <Button>Get started</Button>
+    </SignUpButton>
+  );
+}
+```
+
+## Rules Summary
+
+- Use `has({ feature })` server-side before any gated mutation.
+- Use `<Protect feature="...">` or `has()` from `useAuth()` client-side.
+- Never trust plan/feature data from the client request body.
+- Enforce the 3-deck limit in the Server Action, not just the UI.
+- Use `CheckoutButton` + `usePlans` from `@clerk/nextjs/experimental` for upgrade flows — `openPlanSelection` does not exist in this Clerk version.
+- Always use `useAuth` (not `<Show>`) for auth-conditional rendering in client components.

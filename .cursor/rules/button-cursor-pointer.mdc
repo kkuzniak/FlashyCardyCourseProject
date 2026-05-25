@@ -1,0 +1,29 @@
+---
+alwaysApply: true
+---
+# Button Accessibility — cursor-pointer
+
+All clickable buttons must display a pointer cursor for accessibility and UX consistency.
+
+## How it's enforced
+
+`cursor-pointer` is baked into the base `buttonVariants` class string inside [src/components/ui/button.tsx](mdc:src/components/ui/button.tsx). Every `<Button>` rendered via that component inherits it automatically — **do not** add `cursor-pointer` manually on individual `<Button>` usages, as it's already included.
+
+```tsx
+// ✅ GOOD — cursor-pointer comes from buttonVariants automatically
+<Button>Save</Button>
+<Button variant="outline">Cancel</Button>
+
+// ❌ BAD — redundant, already handled by buttonVariants
+<Button className="cursor-pointer">Save</Button>
+```
+
+## Raw HTML elements
+
+If you ever render a raw `<button>` element (which should be avoided — prefer the shadcn `<Button>`), you must add `cursor-pointer` explicitly:
+
+```tsx
+// ❌ Prefer <Button> over raw <button>
+// But if unavoidable:
+<button className="cursor-pointer ...">Click me</button>
+```

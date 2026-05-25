@@ -1,9 +1,15 @@
 ---
 alwaysApply: true
 ---
-# shadcn/ui
+# shadcn/ui — ONLY UI Library Allowed
 
-This project uses shadcn/ui for **all** UI elements. Do not use other UI libraries or write custom UI primitives when a shadcn component exists.
+**ABSOLUTE RULE: Every single UI element in this project MUST use a shadcn/ui component. Zero exceptions.**
+
+- ❌ NO custom-built buttons, inputs, modals, cards, badges, or any other UI primitives
+- ❌ NO inline `<button>`, `<input>`, `<select>`, `<dialog>` or raw HTML form elements styled with Tailwind in place of a shadcn component
+- ❌ NO other UI libraries (MUI, Chakra, Radix direct, Headless UI, etc.)
+- ✅ If a shadcn component exists for it, use it — always
+- ✅ This project is in dark mode so make sure there are no dark colored text on dark backgrounds (and vice versa)
 
 ## Setup
 
@@ -24,7 +30,7 @@ npx shadcn@latest add dialog
 # etc.
 ```
 
-Components are copied into `src/components/ui/` and can be imported with:
+Components live in `src/components/ui/` and are imported as:
 
 ```tsx
 import { Button } from "@/components/ui/button"
@@ -32,18 +38,48 @@ import { Button } from "@/components/ui/button"
 
 ## Utilities
 
-Use the `cn()` helper from `@/lib/utils` for conditional class merging:
+Use `cn()` from `@/lib/utils` for conditional class merging:
 
 ```tsx
 import { cn } from "@/lib/utils"
-
 <div className={cn("base-class", isActive && "active-class")} />
 ```
 
 ## Icons
 
-Use `lucide-react` for icons (already included with shadcn/ui):
+Use `lucide-react` (bundled with shadcn/ui):
 
 ```tsx
 import { Search, X } from "lucide-react"
+```
+
+## Clerk Authentication Buttons — Required Pattern
+
+**Never render Clerk's built-in `<SignInButton>` or `<SignUpButton>` as-is.** Always wrap them with a shadcn `<Button>` as the child and use `mode="modal"` so auth opens in a modal overlay instead of redirecting.
+
+```tsx
+// ✅ GOOD — shadcn Button wraps Clerk, modal mode
+import { SignInButton, SignUpButton } from "@clerk/nextjs";
+import { Button } from "@/components/ui/button";
+
+<SignInButton mode="modal">
+  <Button>Sign in</Button>
+</SignInButton>
+
+<SignUpButton mode="modal">
+  <Button variant="outline">Sign up</Button>
+</SignUpButton>
+
+// ❌ BAD — raw Clerk component with no shadcn wrapper
+<SignInButton />
+
+// ❌ BAD — custom <button> instead of shadcn Button
+<SignInButton mode="modal">
+  <button className="px-4 py-2 bg-blue-500 text-white rounded">Sign in</button>
+</SignInButton>
+
+// ❌ BAD — redirect mode instead of modal
+<SignInButton mode="redirect">
+  <Button>Sign in</Button>
+</SignInButton>
 ```

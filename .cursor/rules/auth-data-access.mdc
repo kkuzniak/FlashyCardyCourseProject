@@ -1,8 +1,6 @@
 ---
-description: Auth and data access rules using Clerk — users must only access their own data
 alwaysApply: true
 ---
-
 # Auth & Data Access with Clerk
 
 All authentication is handled by Clerk. Every server-side operation that reads, creates, updates, or deletes data **must** be scoped to the authenticated user.
@@ -14,8 +12,10 @@ In Server Components and Route Handlers:
 ```ts
 import { auth } from "@clerk/nextjs/server";
 
+import { redirect } from "next/navigation";
+
 const { userId } = await auth();
-if (!userId) throw new Error("Unauthorized"); // or redirect to sign-in
+if (!userId) redirect("/"); // homepage has sign-in / sign-up buttons
 ```
 
 ## Scoping Queries to the Current User

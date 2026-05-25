@@ -1,21 +1,46 @@
 ---
-description: Data fetching, mutations, and validation patterns for this Next.js project
 alwaysApply: true
 ---
-
 # Data Access Patterns
+
+## Query Helper Functions — `db/queries` Directory
+
+All database interactions must be encapsulated in helper functions inside `db/queries/`. Never call `db` directly in Server Components or Server Actions — always delegate to a query helper.
+
+Each file in `db/queries/` should group helpers by domain (e.g. `db/queries/decks.ts`, `db/queries/cards.ts`).
+
+```ts
+// ✅ GOOD — db/queries/decks.ts
+import { db } from "@/lib/db";
+import { decks } from "@/db/schema";
+import { eq } from "drizzle-orm";
+
+export async function getDecksByUser(userId: string) {
+  return db.query.decks.findMany({
+    where: (decks, { eq }) => eq(decks.userId, userId),
+  });
+}
+
+export async function createDeck(userId: string, name: string, description?: string) {
+  const [deck] = await db.insert(decks).values({ userId, name, description }).returning();
+  return deck;
+}
+
+// ❌ BAD — calling db directly in a Server Component or Server Action
+const decks = await db.query.decks.findMany({ where: ... });
+```
 
 ## Data Retrieval — Server Components Only
 
-All data fetching must happen in Server Components. Never fetch data in Client Components or `useEffect`.
+All data fetching must happen in Server Components. Never fetch data in Client Components or `useEffect`. Always call a query helper from `db/queries/`.
 
 ```tsx
-// ✅ GOOD — fetch in a Server Component
+// ✅ GOOD — fetch via query helper in a Server Component
+import { getDecksByUser } from "@/db/queries/decks";
+
 export default async function DecksPage() {
   const { userId } = await auth();
-  const decks = await db.query.decks.findMany({
-    where: (decks, { eq }) => eq(decks.userId, userId),
-  });
+  const decks = await getDecksByUser(userId);
   return <DeckList decks={decks} />;
 }
 
@@ -25,19 +50,36 @@ export function DeckList() {
   const [decks, setDecks] = useState([]);
   useEffect(() => { fetch("/api/decks").then(...) }, []);
 }
+
+// ❌ BAD — calling db directly instead of using a query helper
+export default async function DecksPage() {
+  const decks = await db.query.decks.findMany({ where: ... });
+}
 ```
 
 ## Mutations — Server Actions Only
 
-All inserts, updates, and deletes must be implemented as Server Actions. Never use API route handlers for mutations.
+All inserts, updates, and deletes must be implemented as Server Actions. Never use API route handlers for mutations. Always delegate the actual database operation to a query helper from `db/queries/`.
 
 ```ts
-// ✅ GOOD
+// ✅ GOOD — Server Action calls a query helper
 "use server";
-export async function createDeck(input: CreateDeckInput) { ... }
+import { createDeck } from "@/db/queries/decks";
+
+export async function createDeckAction(input: CreateDeckInput) {
+  const parsed = createDeckSchema.safeParse(input);
+  if (!parsed.success) throw new Error("Invalid input");
+  return createDeck(parsed.data.userId, parsed.data.name, parsed.data.description);
+}
 
 // ❌ BAD — mutation in an API route
 export async function POST(req: Request) { ... }
+
+// ❌ BAD — calling db directly inside a Server Action
+"use server";
+export async function createDeckAction(input: CreateDeckInput) {
+  await db.insert(decks).values({ ... });
+}
 ```
 
 ## Validation — Zod Required
@@ -55,14 +97,14 @@ const createDeckSchema = z.object({
 
 type CreateDeckInput = z.infer<typeof createDeckSchema>;
 
-export async function createDeck(input: CreateDeckInput) {
+export async function createDeckAction(input: CreateDeckInput) {
   const parsed = createDeckSchema.safeParse(input);
   if (!parsed.success) throw new Error("Invalid input");
-  // proceed with parsed.data
+  return createDeck(parsed.data.userId, parsed.data.name, parsed.data.description);
 }
 
 // ❌ BAD — untyped FormData, no validation
-export async function createDeck(formData: FormData) {
+export async function createDeckAction(formData: FormData) {
   const name = formData.get("name");
 }
 ```

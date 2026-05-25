@@ -1,0 +1,23 @@
+---
+description: DialogClose render prop pattern for base-ui
+globs: **/*.tsx
+alwaysApply: false
+---
+
+# DialogClose — Use `render` Prop, Not `asChild`
+
+This project uses `@base-ui/react/dialog`, not Radix UI. Base UI does not support `asChild`. To render `DialogClose` as a shadcn `<Button>`, pass the element via the `render` prop and put the label as children.
+
+```tsx
+// ✅ GOOD — base-ui render prop
+<DialogClose render={<Button variant="outline" disabled={isPending} />}>
+  Cancel
+</DialogClose>
+
+// ❌ BAD — asChild is a Radix pattern, not supported here
+<DialogClose asChild>
+  <Button variant="outline" disabled={isPending}>
+    Cancel
+  </Button>
+</DialogClose>
+```
