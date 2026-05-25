@@ -14,9 +14,12 @@ export function Navbar() {
         </Link>
 
         <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" render={<Link href="/pricing" />}>
+            Pricing
+          </Button>
           <Show when="signed-in">
-            <Button variant="ghost" size="sm">
-              <Link href="/dashboard">Dashboard</Link>
+            <Button variant="ghost" size="sm" render={<Link href="/dashboard" />}>
+              Dashboard
             </Button>
             <Separator orientation="vertical" className="h-5" />
             <UserButton />

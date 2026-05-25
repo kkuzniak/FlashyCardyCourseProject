@@ -3,6 +3,8 @@ import { Poppins } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { dark } from "@clerk/ui/themes";
 import { Navbar } from "@/components/navbar";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -24,9 +26,12 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${poppins.variable} h-full antialiased dark`}>
       <body className="min-h-full flex flex-col">
-        <ClerkProvider appearance={{ theme: dark }}>
-          <Navbar />
-          {children}
+        <ClerkProvider appearance={{ theme: dark, elements: { modalBackdrop: { alignItems: "center" } } }}>
+          <TooltipProvider>
+            <Navbar />
+            {children}
+            <Toaster />
+          </TooltipProvider>
         </ClerkProvider>
       </body>
     </html>

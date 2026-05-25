@@ -1,4 +1,5 @@
 import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 
 export const decks = pgTable("decks", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -19,6 +20,14 @@ export const cards = pgTable("cards", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+export const decksRelations = relations(decks, ({ many }) => ({
+  cards: many(cards),
+}));
+
+export const cardsRelations = relations(cards, ({ one }) => ({
+  deck: one(decks, { fields: [cards.deckId], references: [decks.id] }),
+}));
 
 export type Deck = typeof decks.$inferSelect;
 export type NewDeck = typeof decks.$inferInsert;
